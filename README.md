@@ -336,7 +336,10 @@ The response streams directly inside VS Code.
 ✔ Streaming AI responses
 
 ---
+<DIV>
+  <img width="1536" height="1024" alt="Zia AI VS Code Extension Architecture" src="https://github.com/user-attachments/assets/e529c3db-557d-416e-8c19-fe236ce9073b" />
 
+</DIV>
 # 🔒 Runs Completely Locally
 
 No cloud APIs are required.
