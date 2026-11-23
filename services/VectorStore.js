@@ -197,32 +197,19 @@ class VectorStore {
                     );
 
                 } catch (createError) {
-
-                    console.error(
-                        '[VECTOR] Table creation failed:',
-                        createError.message
-                    );
-
+                    console.error('[VECTOR] Table creation failed:',createError.message);
                     // Another worker or process may have created it.
                     this.table = await this.db.openTable(TABLE_NAME);
-
-                    console.log(
-                        '[VECTOR] Opened existing vectors table.'
-                    );
-
+                    console.log('[VECTOR] Opened existing vectors table.');
                 }
-
             })().catch(error => {
-
                 this.tableInitPromise = null;
                 throw error;
-
             });
 
         }
 
         await this.tableInitPromise;
-
         // True means createTable() already inserted this record.
         return this.initialRecordId === record.id;
     }
@@ -232,34 +219,15 @@ class VectorStore {
     // ==========================================
 
     async add(filePath, embedding, content) {
-
-        console.log(
-            '[VECTOR] Adding:',
-            filePath
-        );
-
-        const record = this.createRecord(
-            filePath,
-            embedding,
-            content
-        );
-
+        console.log('[VECTOR] Adding:',filePath);
+        const record = this.createRecord( filePath,embedding,content);
         const alreadyInserted = await this.ensureTable(record);
-
         // The first record is already inserted by createTable().
         if (!alreadyInserted) {
-
             await this.table.add([record]);
-
         }
-
         this.documents.push(record);
-
-        console.log(
-            '[VECTOR] Stored in LanceDB:',
-            filePath
-        );
-
+        console.log('[VECTOR] Stored in LanceDB:',filePath);
         return record;
     }
 
@@ -542,12 +510,8 @@ class VectorStore {
 
     cosineSimilarity(a, b) {
 
-        if (
-            !Array.isArray(a) ||
-            !Array.isArray(b) ||
-            a.length !== b.length ||
-            a.length === 0
-        ) {
+
+        if ( !Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0 ) {
             return 0;
         }
 
@@ -556,23 +520,15 @@ class VectorStore {
         let magB = 0;
 
         for (let i = 0; i < a.length; i++) {
-
             dot += a[i] * b[i];
-
             magA += a[i] * a[i];
-
             magB += b[i] * b[i];
-
         }
 
-        const denominator =
-            Math.sqrt(magA) *
-            Math.sqrt(magB);
-
+        const denominator = Math.sqrt(magA) * Math.sqrt(magB);
         if (denominator === 0) {
             return 0;
         }
-
         return dot / denominator;
     }
 
@@ -581,17 +537,9 @@ class VectorStore {
     // ==========================================
 
     async search(queryEmbedding, topK = 5) {
-
-        console.log(
-            '[VECTOR] Searching LanceDB...'
-        );
-
+        console.log('[VECTOR] Searching LanceDB...');
         if (!this.table) {
-
-            console.warn(
-                '[VECTOR] Search skipped: vectors table does not exist.'
-            );
-
+            console.warn('[VECTOR] Search skipped: vectors table does not exist.');
             return [];
         }
 
@@ -599,22 +547,14 @@ class VectorStore {
             queryEmbedding
         );
 
-        const limit = Math.max(
-            1,
-            Math.floor(topK) || 5
-        );
+        const limit = Math.max(1, Math.floor(topK) || 5);
 
         const results = await this.table
             .search(normalizedQuery)
             .limit(limit)
             .toArray();
 
-        console.log(
-            '[VECTOR] Search returned',
-            results.length,
-            'results.'
-        );
-
+        console.log('[VECTOR] Search returned',results.length,'results.');
         return results;
     }
 
@@ -623,9 +563,7 @@ class VectorStore {
     // ==========================================
 
     getDocumentCount() {
-
         return this.documents.length;
-
     }
 
 }

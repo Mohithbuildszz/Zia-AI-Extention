@@ -1383,7 +1383,7 @@ container.scrollTop = container.scrollHeight;
     }
 });
 
-// Tell the extension we're ready
+// Tell the extension we're ready 
 vscode.postMessage({
     type: "webviewReady"
 });

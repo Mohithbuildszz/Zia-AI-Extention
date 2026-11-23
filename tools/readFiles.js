@@ -1,6 +1,5 @@
 const fs = require('fs').promises;
 const path = require('path');
-
 async function readFilesTool(paths, workspaceRoot) {
     const results = [];
     for (const filePath of paths) {
@@ -9,7 +8,6 @@ async function readFilesTool(paths, workspaceRoot) {
            const content = await fs.readFile(fullPath, 'utf8');
 
 const MAX_CHARS = 6000;
-
 results.push({
     path: filePath,
     content:
