@@ -1,8 +1,6 @@
 
 'use strict';
-
 class EmbeddingService {
-
     constructor(client) {
 
         if (!client || typeof client.embed !== 'function') {

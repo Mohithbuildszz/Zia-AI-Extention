@@ -70,9 +70,7 @@ const filePath = path.join(
 );
 
 const json = JSON.stringify(chat, null, 2);
-
 const compressed = await gzip(json);
-
 await fs.promises.writeFile(
     filePath,
     compressed
@@ -209,9 +207,7 @@ async forkMessage(messageIndex) {
     };
 
     this.chats.push(forkedChat);
-
     this.currentChatId = forkedChat.id;
-
     await this.save();
 
     return forkedChat;

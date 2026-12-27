@@ -78,7 +78,6 @@ class RagService {
             !query.trim()
         ) {
             console.warn('[RAG] Empty query received.');
-
             return [];
         }
 
@@ -86,7 +85,6 @@ class RagService {
 
             // Wait until workspace indexing completes.
             await this.indexPromise;
-
             if (!this.initialized) {
 
                 throw new Error(
@@ -131,11 +129,9 @@ class RagService {
                 5
             );
 
-            console.log(
-                '[RAG] Search completed. Results:',
-                results.length
-            );
-
+            console.log('[RAG] Search completed. Results:',
+                results.length );
+s.deque
             // Display metadata, not entire source code.
             console.log(
                 '[RAG] Search Results:',
@@ -183,7 +179,6 @@ class RagService {
         let context = '';
 
         for (const result of results) {
-
             const filePath =
                 result.filePath || 'Unknown file';
 

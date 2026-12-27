@@ -1,7 +1,7 @@
 'use strict';
 
 const vscode = require('vscode');
-const ChatViewProvider = require('./providers/ChatViewProvider');
+const ChatViewProvider = require('./Front-End/ChatViewProvider');
 
 function activate(context) {
     console.log('[ZIA] ACTIVATING');
