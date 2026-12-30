@@ -1,377 +1,330 @@
-#  Zia AI - Intelligent Coding Assistant for VS Code
 
-> An AI-powered coding assistant built as a VS Code extension that brings local LLMs, Retrieval-Augmented Generation (RAG), semantic code search, and intelligent tool execution directly into the editor.
+<div align="center">
 
-![VS Code](https://img.shields.io/badge/VS%20Code-Extension-blue)
-![Node.js](https://img.shields.io/badge/Node.js-20+-green)
-![JavaScript](https://img.shields.io/badge/Language-JavaScript-yellow)
-![Ollama](https://img.shields.io/badge/LLM-Ollama-orange)
-![LanceDB](https://img.shields.io/badge/VectorDB-LanceDB-red)
+# Zia AI
 
----
+### Local AI Coding Agent for Visual Studio Code
 
-# 📌 Overview
+**Your local AI coding assistant that understands your codebase, searches project files, and helps you make code changes with human approval.**
 
-Zia AI is an intelligent coding assistant designed to work completely inside Visual Studio Code.
+[![VS Code Extension](https://img.shields.io/badge/VS_Code-Extension-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Ollama](https://img.shields.io/badge/LLM-Ollama-black?style=for-the-badge&logo=ollama)](https://ollama.com/)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-Instead of simply chatting with an LLM, Zia AI understands your entire workspace using Retrieval-Augmented Generation (RAG), semantic embeddings, and tool execution.
+<br>
 
-The assistant can:
+A developer-focused AI agent built as a VS Code extension, powered by locally running LLMs through Ollama.
 
-- 📂 Understand your codebase
-- 🔍 Perform semantic code search
-- 🧠 Answer questions using project context
-- ✍️ Create new files
-- 🔄 Modify existing files
-- 📖 Read multiple source files
-- 🌳 Analyze project structure
-- 💻 Execute terminal commands
-- ⚡ Work completely with local LLMs through Ollama
+**Privacy-focused · Context-aware · Agentic · Developer-friendly**
+
+</div>
 
 ---
 
-# ✨ Features
+## Overview
 
-## 🤖 AI Chat
+Zia AI is an AI-powered coding assistant designed to work directly inside Visual Studio Code.
 
-- Interactive AI assistant inside VS Code
-- Streaming responses
-- Conversation history
-- Markdown rendering
-- Thinking tokens support
+Unlike traditional chat assistants that only respond to prompts, Zia can interact with your project context using specialized tools, retrieve relevant code, execute supported commands, and propose code modifications.
 
----
+Zia uses a locally running Large Language Model through Ollama, allowing developers to use their own machine for AI inference instead of relying on a hosted inference server.
 
-## 📂 Workspace Awareness (RAG)
+The extension combines conversational AI, codebase context retrieval, tool execution, and a controlled code-editing workflow into a single development environment.
 
-Zia AI understands your workspace before answering.
+## Features
 
-Pipeline:
+### AI-Powered Coding Assistant
+- Chat with locally running LLMs through Ollama.
+- Stream responses token by token.
+- Ask questions about programming, debugging, and software architecture.
+- Maintain conversation history across sessions.
 
-Workspace
-→ Read Files
-→ Chunk Documents
-→ Generate Embeddings
-→ Store in LanceDB
-→ Semantic Retrieval
-→ Build Context
-→ LLM Response
+### Codebase Awareness
+- Read workspace files and gather relevant code context.
+- Explore project directory structures.
+- Search for code semantically using Retrieval-Augmented Generation (RAG).
+- Retrieve relevant information from project files before generating responses.
 
-Instead of answering only from model knowledge, the assistant retrieves relevant project files and injects them into the prompt.
+### Agentic Tool Calling
+Zia can use tools to interact with the development workspace.
 
----
+| Tool | Description |
+|---|---|
+| `read_files` | Read workspace file contents |
+| `file_tree` | Explore project directory structure |
+| `semantic_search` | Retrieve relevant code using semantic similarity |
+| `run_command` | Execute supported terminal commands |
+| `write_file` | Create or write workspace files |
+| `search_replace` | Perform targeted code modifications |
 
-## 🔎 Semantic Code Search
+### Code Edit Preview & Approval
+- Generate proposed code changes.
+- Review edit proposals before applying them.
+- Approve modifications when ready.
+- Reject unwanted changes.
+- Apply accepted changes through the workspace editing workflow.
 
-Uses vector embeddings instead of keyword matching.
+**Zia aims to keep the developer in control of code modifications instead of silently changing project files.**
 
-Example:
+### RAG-Based Code Retrieval
+- Generate embeddings from project code.
+- Store and retrieve vector representations.
+- Perform semantic retrieval to identify relevant code.
+- Supply retrieved context to the LLM for more informed responses.
 
-```
-Find authentication logic
-```
-
-```
-Explain how VectorStore works
-```
-
-```
-Where is JWT verification implemented?
-```
-
----
-
-## 🧠 Retrieval-Augmented Generation
-
-Implemented from scratch.
-
-Workflow:
-
-1. Read supported files
-2. Ignore generated files
-3. Split files into chunks
-4. Generate embeddings
-5. Store vectors
-6. Retrieve relevant chunks
-7. Build contextual prompt
-8. Send to LLM
+### Chat Management
+- Maintain chat history.
+- Create new conversations.
+- Rename and delete chats.
+- Export conversations.
+- Fork messages to explore alternative responses.
 
 ---
 
-## 🗂 LanceDB Vector Storage
+## Architecture
 
-Embeddings are stored inside LanceDB.
+<div align="center">
 
-Stored metadata:
+```mermaid
+flowchart TD
+    A[Developer] --> B[VS Code Extension]
+    B --> C[Webview Chat UI]
+    C --> D[ChatViewProvider]
+    D --> E[AgentService]
 
-- File Path
-- Chunk Content
-- Embedding Vector
-- Unique ID
+    E --> F[Ollama Local LLM]
+    E --> G[Agent Tools]
+    E --> H[RAG Service]
 
-Benefits:
+    G --> I[Workspace Files]
+    G --> J[File Tree]
+    G --> K[Terminal Commands]
+    G --> L[Code Editing Workflow]
 
-- Persistent vector storage
-- Fast similarity search
-- Workspace-level indexing
-- Local database
+    H --> M[Embeddings]
+    M --> N[Vector Database]
+    N --> H
+
+    H --> E
+    F --> E
+    E --> D
+    D --> C
+```
+
+</div>
+
+### Request Flow
+
+1. The developer sends a prompt through the Zia chat interface.
+2. The VS Code webview sends the request to the extension backend.
+3. `ChatViewProvider` handles the incoming message and conversation state.
+4. `AgentService` processes the request and coordinates LLM responses and available tools.
+5. Relevant workspace context can be retrieved through the RAG service.
+6. Ollama generates a response using the supplied prompt and context.
+7. The agent can invoke supported tools when needed.
+8. Proposed code modifications can be presented for review and approval.
+9. The final response is streamed back to the chat interface.
 
 ---
 
-## 📖 Read Files Tool
+## Tech Stack
 
-Reads one or multiple project files.
-
-Example:
-
-```
-Explain package.json
-```
-
-```
-Read extension.js
-```
-
----
-
-## 🌳 File Tree Tool
-
-Generates the complete workspace hierarchy.
-
-Useful for:
-
-- Project explanation
-- Architecture understanding
-- Navigation
+| Technology | Purpose |
+|---|---|
+| JavaScript | Core extension and agent implementation |
+| Node.js | Extension runtime and backend logic |
+| VS Code Extension API | Editor integration |
+| Webview | Interactive chat interface |
+| Ollama | Local LLM inference |
+| Qwen | Supported local model family |
+| Tree-sitter | Syntax-aware JavaScript parsing |
+| RAG | Context retrieval from workspace code |
+| Embeddings | Semantic representation of source code |
+| Vector Database | Storage and retrieval of embeddings |
+| HTML / CSS | Chat interface styling |
 
 ---
 
-## 🔍 Semantic Search Tool
+## Installation
 
-Searches code using natural language.
+### Prerequisites
 
-Unlike grep or keyword search, it retrieves semantically similar code.
+- Visual Studio Code
+- Node.js and npm
+- [Ollama](https://ollama.com/)
+- A supported local LLM
+- Git
 
----
+### 1. Clone the Repository
 
-## ✍️ Write File Tool
+```bash
+git clone https://github.com/Mohithbuildszz/Zia-AI-Extention.git
 
-Creates or updates workspace files.
-
-Example:
-
-```
-Create Express server
-```
-
-```
-Generate README
+cd Zia-AI-Extention
 ```
 
-```
-Create Dockerfile
-```
+### 2. Install Dependencies
 
----
-
-## 🔄 Search & Replace Tool
-
-AST-aware search and replacement.
-
-Supports:
-
-- Variable rename
-- Function rename
-- Project-wide replacement
-- Safer refactoring
-
----
-
-## 💻 Run Command Tool
-
-Executes terminal commands directly from the assistant.
-
-Example:
-
-```
+```bash
 npm install
 ```
 
-```
-npm test
+### 3. Set Up Ollama
+
+Install Ollama from:
+
+https://ollama.com/
+
+Download a supported model. For example:
+
+```bash
+ollama pull qwen3
 ```
 
+Start Ollama and verify that your model is available:
+
+```bash
+ollama list
 ```
-git status
+
+### 4. Launch the Extension
+
+Open the project in VS Code:
+
+```bash
+code .
 ```
+
+Press:
+
+```text
+F5
+```
+
+This launches a new Extension Development Host window.
+
+Open Zia AI from the VS Code interface and start chatting with your local model.
+
+> Model availability, resource requirements, and configuration may vary depending on your system and the extension's current settings.
 
 ---
 
-# 🧠 RAG Architecture
+## Code Editing Workflow
 
+Zia supports a controlled workflow for proposed code changes.
+
+```mermaid
+flowchart TD
+    A[Developer Request] --> B[Agent Analyzes Request]
+    B --> C[Relevant Code Retrieval]
+    C --> D[Generate Edit Proposal]
+    D --> E[Preview Changes]
+    E --> F{Developer Decision}
+    F -->|Approve| G[Apply Workspace Changes]
+    F -->|Reject| H[Discard Proposal]
+    G --> I[Continue Conversation]
+    H --> I
 ```
-                    User Question
-                          │
-                          ▼
-                Embedding Generation
-                          │
-                          ▼
-                 Semantic Retrieval
-                          │
-                          ▼
-                   LanceDB Search
-                          │
-                          ▼
-                 Relevant Code Chunks
-                          │
-                          ▼
-                 Context Construction
-                          │
-                          ▼
-                 Ollama Local LLM
-                          │
-                          ▼
-                    AI Response
-```
+
+This approach separates code generation from code application, allowing the developer to inspect proposed changes before accepting them.
 
 ---
 
-# 📦 Project Structure
+## Project Structure
 
-```
-Zia
+```text
+Zia-AI-Extention/
 │
-├── providers
-│   └── ChatViewProvider.js
+├── src/
+│   ├── providers/
+│   │   └── ChatViewProvider.js
+│   │
+│   ├── services/
+│   │   ├── AgentService.js
+│   │   ├── OllamaService.js
+│   │   ├── RagService.js
+│   │   ├── VectorStore.js
+│   │   └── ...
+│   │
+│   ├── tools/
+│   │   ├── readFiles.js
+│   │   ├── fileTree.js
+│   │   ├── semanticSearch.js
+│   │   ├── runCommand.js
+│   │   ├── writeFile.js
+│   │   └── searchAndReplace.js
+│   │
+│   ├── services/
+│   │   ├── EditApprovalService.js
+│   │   └── WorkspaceEditService.js
+│   │
+│   └── extension.js
 │
-├── services
-│   ├── agentService.js
-│   ├── EmbeddingService.js
-│   ├── VectorStore.js
-│   ├── ollamaService.js
-│   ├── fileService.js
-│   └── chatHistoryService.js
-│
-├── RaG
-│   └── ragService.js
-│
-├── tools
-│   ├── readFiles.js
-│   ├── fileTree.js
-│   ├── semanticSearch.js
-│   ├── writeFile.js
-│   ├── runCommand.js
-│   └── searchAndReplace.js
-│
-└── extension.js
+├── grammars/
+├── media/
+├── package.json
+├── package-lock.json
+└── README.md
+```
+
+*The structure above is a conceptual overview. Actual directories and filenames may differ in the current repository.*
+
+---
+
+## Why Zia AI?
+
+- **Local inference:** Use your own machine to run AI models.
+- **Codebase context:** Retrieve project-specific information instead of relying only on the prompt.
+- **Agentic capabilities:** Allow the model to interact with supported workspace tools.
+- **Developer control:** Review and approve proposed code modifications.
+- **Integrated workflow:** Chat, code retrieval, and editing support directly inside VS Code.
+
+---
+
+## Future Improvements
+
+- Improve codebase indexing and retrieval accuracy.
+- Add support for more local models.
+- Improve agent planning and multi-step tool execution.
+- Enhance code diff visualization and approval controls.
+- Expand debugging and code analysis capabilities.
+- Improve performance on large repositories.
+
+---
+
+## Contributing
+
+Contributions, feature suggestions, and bug reports are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Test your changes locally.
+5. Submit a pull request.
+
+```bash
+git checkout -b feature/your-feature
 ```
 
 ---
 
-# ⚙️ Technologies Used
+## Author
 
-| Category | Technology |
-|-----------|------------|
-| Extension | VS Code API |
-| Language | JavaScript |
-| Runtime | Node.js |
-| LLM | Ollama |
-| Models | Qwen 3.5, Nomic Embed |
-| Vector Database | LanceDB |
-| Parser | Tree-sitter |
-| Markdown | Marked.js |
+<div align="center">
 
----
+**Mohith Kumar S.**
 
-# 🚀 How It Works
+Software Developer | Backend Engineering | AI Developer Tools
 
-## Step 1
+[GitHub](https://github.com/Mohithbuildszz)
 
-User asks a question.
-
-```
-Explain VectorStore.js
-```
+</div>
 
 ---
 
-## Step 2
+<div align="center">
 
-Relevant project chunks are retrieved from LanceDB.
+**Built to bring local AI and agentic coding workflows directly into VS Code.**
 
----
-
-## Step 3
-
-Retrieved context is injected into the system prompt.
-
----
-
-## Step 4
-
-Ollama generates an answer using project-specific context.
-
----
-
-## Step 5
-
-The response streams directly inside VS Code.
-
----
-
-# 📈 Performance Optimizations
-
-✔ Concurrent workspace indexing
-
-✔ Chunk-based embeddings
-
-✔ File size filtering
-
-✔ Supported extension filtering
-
-✔ Ignored generated files
-
-✔ Persistent vector database
-
-✔ Streaming AI responses
-
----
-
-# 🔒 Runs Completely Locally
-
-No cloud APIs are required.
-
-Everything runs locally:
-
-- Ollama
-- LanceDB
-- Embedding generation
-- Retrieval
-- Tool execution
-
-Your code never leaves your machine.
-
----
-
-# 🎯 Future Enhancements
-
-- Multi-workspace indexing
-- Incremental indexing
-- File change watchers
-- Hybrid search
-- Code generation benchmarking
-- Multi-model support
-- Conversation memory
-- Automatic re-indexing
-
----
-
-# 👨‍💻 Developed By
-
-**Mohith Kumar S**
-
-B.Tech Information Technology
-
-Zoho Summer Intern — AI Coding Assistant Project
-
-GitHub: https://github.com/mohith182
+</div>
