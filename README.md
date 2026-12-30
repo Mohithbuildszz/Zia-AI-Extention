@@ -309,17 +309,10 @@ git checkout -b feature/your-feature
 
 ---
 
-## Author
 
-<div align="center">
-
-**Mohith Kumar S.**
-
-Software Developer | Backend Engineering | AI Developer Tools
 
 [GitHub](https://github.com/Mohithbuildszz)
 
-</div>
 
 ---
 
