@@ -32,16 +32,16 @@ function activate(context) {
 
         console.log('[ZIA] WEBVIEW REGISTERED');
 
-        context.subscriptions.push(
-            vscode.commands.registerCommand(
-                'zia-ai.focusChat',
-                () => {
-                    vscode.commands.executeCommand(
-                        'workbench.view.extension.zia-ai-sidebar'
-                    );
-                }
-            )
-        );
+      context.subscriptions.push(
+    vscode.commands.registerCommand(
+        'zia-ai.focusChat',
+        async () => {
+            await vscode.commands.executeCommand(
+                'workbench.view.extension.zia-ai-sidebar'
+            );
+        }
+    )
+);
 
         outputChannel.appendLine(
             '[ZIA] Webview Provider Registered'

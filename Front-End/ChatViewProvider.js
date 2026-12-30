@@ -12,7 +12,7 @@ class ChatViewProvider {
         this.output = outputChannel; //Used for logging.
         this.view = null; //Stores current webview
         this.agent = new AgentService({
-        workspaceRoot:
+    workspaceRoot:
         vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '',
 
     onToolStatus: (msg) => {
@@ -26,6 +26,10 @@ class ChatViewProvider {
         } catch (err) {
             this._log(`Failed to open file: ${err.message}`, 'ERROR');
         }
+    },
+
+    onEditProposal: (proposal) => {
+        this._sendEditProposal(proposal);
     }
 });
 //Creates Ollama client.
@@ -57,7 +61,24 @@ this.chatHistory = new ChatHistoryService(
             localResourceRoots: [this.extensionUri]
         };
 
-        webviewView.webview.html = this._getHtmlForWebview(webviewView.webview); //Loads HTML
+     try {
+    webviewView.webview.html =
+        this._getHtmlForWebview(webviewView.webview);
+
+    this._log('Webview HTML loaded successfully');
+} catch (error) {
+    this._log(`Webview HTML failed: ${error.stack}`, 'ERROR');
+
+    webviewView.webview.html = `
+        <!DOCTYPE html>
+        <html>
+        <body style="background:#1e1e1e;color:white;padding:20px;font-family:sans-serif">
+            <h2>Zia AI failed to load</h2>
+            <pre>${error.message}</pre>
+        </body>
+        </html>
+    `;
+}
 
         this._log('Webview resolved');
 
@@ -72,7 +93,53 @@ webviewView.webview.onDidReceiveMessage(
         );
 
         switch (data.type) {
+case 'approveEdit': {
+    try {
+        const result = await this.agent.approveEdit(
+            data.proposalId
+        );
 
+        this.view.webview.postMessage({
+            type: 'editApproved',
+            proposalId: data.proposalId,
+            result
+        });
+
+        vscode.window.showInformationMessage(
+            'Code edit approved and applied.'
+        );
+
+    } catch (error) {
+        this._log(
+            `Failed to apply edit: ${error.message}`,
+            'ERROR'
+        );
+
+        vscode.window.showErrorMessage(
+            `Failed to apply edit: ${error.message}`
+        );
+    }
+
+    break;
+}
+
+case 'rejectEdit': {
+    const result = this.agent.rejectEdit(
+        data.proposalId
+    );
+
+    this.view.webview.postMessage({
+        type: 'editRejected',
+        proposalId: data.proposalId,
+        result
+    });
+
+    vscode.window.showInformationMessage(
+        'Code edit rejected.'
+    );
+
+    break;
+}
 case 'webviewReady': {
     vscode.window.showInformationMessage("Webview Ready Received");
 
@@ -193,60 +260,97 @@ webviewView.onDidDispose(() => {
         console.log(`[Zia AI] ${fullMessage}`);
     }
 
-    
-    async _handleUserPrompt(prompt) {
-         console.log(
-        '[USER PROMPT]',
-        prompt
-    );
-        if (!prompt || this.isSending)
-         return; //Prevent duplicate requests... Handles user prompt and gets AI response
-
-        this.isSending = true;  //Mark busy.
-await this.chatHistory.addMessage(
-    'user',
-    prompt
-);
-await this.chatHistory.updateCurrentChatTitle(prompt);
-
-const ollamaMessages =
-    this.chatHistory.getCurrentMessages();
-
-this._updateWebviewState(); //updates the ui
-
-try {
-   let reply = '';
-
-await this.agent.chat(
-    ollamaMessages,
-    (event) => {
-
-        if (event.type === 'token') {
-
-            this.view?.webview.postMessage({
-                type: 'token',
-                value: event.data
-            });
-
-            reply += event.data;
-        }
+    // Sends an edit proposal to the webview
+    _sendEditProposal(proposal) {
+    if (!this.view) {
+        this._log('Webview is not available to display proposal', 'ERROR');
+        return;
     }
-);
-await this.chatHistory.addMessage(
-    'assistant',
-    reply
-); //Store Response which Adds AI response to chat history.
-        } catch (error) {    //Error Handling
-            this._log(error.message, 'ERROR');
-           await this.chatHistory.addMessage(
-    'assistant',
-    `Error: ${error.message}`
-);
-        } finally {
-            this.isSending = false;  //Finish and Then refresh UI.
-            this._updateWebviewState();
-        }
+
+    this.view.webview.postMessage({
+        type: 'editProposal',
+        proposal: proposal
+    });
+
+    this._log(`Edit proposal sent for ${proposal.relativePath}`);
+}
+
+
+  async _handleUserPrompt(prompt) {
+    console.log("[USER PROMPT]", prompt);
+
+    if (!prompt || this.isSending) {
+        return;
     }
+
+    this.isSending = true;
+
+    try {
+        // Store user message
+        await this.chatHistory.addMessage(
+            "user",
+            prompt
+        );
+
+        // Update chat title
+        await this.chatHistory.updateCurrentChatTitle(prompt);
+
+        // Get conversation history for Ollama
+        const ollamaMessages =
+            this.chatHistory.getCurrentMessages();
+
+        // Update UI to show thinking state
+        this._updateWebviewState();
+
+        let reply = "";
+
+        // Send conversation to AgentService
+        await this.agent.chat(
+            ollamaMessages,
+            (event) => {
+                if (event.type === "token") {
+                    this.view?.webview.postMessage({
+                        type: "token",
+                        value: event.data
+                    });
+
+                    reply += event.data;
+                }
+            }
+        );
+
+        // Store completed AI response
+        await this.chatHistory.addMessage(
+            "assistant",
+            reply
+        );
+
+    } catch (error) {
+        this._log(
+            `Prompt handling failed: ${error.stack || error.message}`,
+            "ERROR"
+        );
+
+        try {
+            await this.chatHistory.addMessage(
+                "assistant",
+                `Error: ${error.message}`
+            );
+        } catch (historyError) {
+            this._log(
+                `Failed to store error message: ${historyError.message}`,
+                "ERROR"
+            );
+        }
+
+    } finally {
+        // Always reset sending state
+        this.isSending = false;
+
+        // Refresh UI
+        this._updateWebviewState();
+    }
+}
 
     _updateWebviewState() {  //Sends data to frontend...Sends the current state to the webview.
         if (!this.view) return; 
@@ -570,17 +674,21 @@ cursor:pointer;
      min-width:0;
 }
 
-        #chat-container {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            scroll-behavior: smooth;
-            position: relative;
-            z-index: 0;
-
+   #chat-container {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scroll-behavior: smooth;
+    position: relative;
+    z-index: 0;
+}
+    
 .empty-state {
     flex: 1;
     display: flex;
@@ -612,7 +720,7 @@ cursor:pointer;
     opacity: 0.65;
 }
 
-        }
+        
 
 .message{
     display:flex;
@@ -739,14 +847,13 @@ cursor:pointer;
             letter-spacing: 0.5px;
         }
 
-        .content pre {
-            background: rgb(255, 0, 0);
-            padding: 12px;
-            border-radius: 6px;
-            overflow-x: auto;
-            font-family: var(--vscode-editor-font-family);
-            margin: 8px 0;
-        }
+       .content code {
+    font-family: var(--vscode-editor-font-family);
+    background: var(--vscode-textCodeBlock-background);
+    color: var(--vscode-editor-foreground);
+    padding: 2px 4px;
+    border-radius: 3px;
+}
 
        .content code {
     font-family: var(--vscode-editor-font-family);
@@ -914,6 +1021,66 @@ textarea {
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
+
+        /* Code Edit Proposal */ 
+        /*Patch 1 — Add proposal card CSS */ 
+.edit-proposal {
+    border: 1px solid var(--vscode-panel-border);
+    border-left: 3px solid var(--vscode-charts-yellow);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 12px 0;
+    background: var(--vscode-editor-background);
+}
+
+.edit-proposal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.edit-proposal-path {
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+    margin-bottom: 10px;
+    word-break: break-all;
+}
+
+.edit-proposal-code {
+    max-height: 300px;
+    overflow: auto;
+    padding: 10px;
+    border-radius: 5px;
+    background: var(--vscode-textCodeBlock-background);
+    font-family: var(--vscode-editor-font-family);
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.edit-proposal-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.edit-accept {
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+}
+
+.edit-reject {
+    background: var(--vscode-button-secondaryBackground);
+    color: var(--vscode-button-secondaryForeground);
+}
+
+.edit-proposal-status {
+    font-size: 12px;
+    margin-top: 8px;
+    color: var(--vscode-descriptionForeground);
+}
     </style>
 </head>
 <body>
@@ -974,24 +1141,50 @@ textarea {
 <div id="copy-toast">
     Copied
 </div>
-    <script src="${markedUri}"></script>
-    <script nonce="${nonce}">
-        const vscode = acquireVsCodeApi(); 
-        const container = document.getElementById('chat-container');
-        const input = document.getElementById('prompt-input');
-        const sendBtn = document.getElementById('send-btn');
-        const clearBtn = document.getElementById('clear-btn');
-        const exportBtn = document.getElementById('export-btn');
-        const statusEl = document.getElementById('status-indicator');
-        const historyContainer = document.getElementById('chat-history');
-        const newChatBtn = document.getElementById('new-chat-btn');
-       
-        const menuBtn = document.getElementById('menu-btn');
-        const chatMenu = document.getElementById('chat-menu');
-        const chatSearch = document.getElementById('chat-search');
+<script src="${markedUri}"></script>
+
+<script nonce="${nonce}">
+    if (typeof marked === 'undefined') {
+        console.error('[ZIA] Marked library did not load');
+    }
+</script>
+
+<script nonce="${nonce}">
+    const vscode = acquireVsCodeApi();
+
+    // Error logging
+    window.addEventListener('error', function(event) {
+        vscode.postMessage({
+            type: 'log',
+            level: 'ERROR',
+            value: 'Webview JS Error: ' + event.message +
+                   ' at line ' + event.lineno
+        });
+    });
+
+    window.addEventListener('unhandledrejection', function(event) {
+        vscode.postMessage({
+            type: 'log',
+            level: 'ERROR',
+            value: 'Webview Promise Error: ' + event.reason
+        });
+    });
+
+   const container = document.getElementById('chat-container');
+const input = document.getElementById('prompt-input');
+const sendBtn = document.getElementById('send-btn');
+const clearBtn = document.getElementById('clear-btn');
+const exportBtn = document.getElementById('export-btn');
+const statusEl = document.getElementById('status-indicator');
+const historyContainer = document.getElementById('chat-history');
+const newChatBtn = document.getElementById('new-chat-btn');
+const menuBtn = document.getElementById('menu-btn');
+const chatMenu = document.getElementById('chat-menu');
+const chatSearch = document.getElementById('chat-search');
     let workspaceFiles = [];
     let filteredFiles = [];
     let selectedMention = 0;
+    let editProposals = [];
 const mentionPopup =
     document.getElementById("mention-popup");
 menuBtn.onclick = () => { 
@@ -1077,6 +1270,11 @@ if (m.role === "assistant") {
 });
 
 container.innerHTML = html;
+
+// Restore proposal cards after chat state refresh.
+editProposals.forEach(proposal => {
+    renderEditProposal(proposal);
+});
 // Attach click listeners
 document.querySelectorAll(".fork-message-btn").forEach(btn => {
 
@@ -1109,13 +1307,141 @@ container.scrollTop = container.scrollHeight;
 input.disabled = state.isSending;
 sendBtn.disabled = state.isSending || !input.value.trim();
         }
-        function formatText(text) {
-    if (!text) return '';
-    return marked.parse(text, {
-        gfm: true,
-        breaks: true
-    });
+
+
+/* Patch 2 — Add proposal renderer */ 
+
+        function renderEditProposal(proposal) {
+    if (!proposal || !proposal.id) {
+        console.error("Invalid edit proposal:", proposal);
+        return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "edit-proposal";
+    card.dataset.proposalId = proposal.id;
+
+    const header = document.createElement("div");
+    header.className = "edit-proposal-header";
+
+    const title = document.createElement("span");
+    title.textContent = "Code Edit Proposal";
+
+    const badge = document.createElement("span");
+    badge.textContent = "Pending Approval";
+
+    header.appendChild(title);
+    header.appendChild(badge);
+
+    const filePath = document.createElement("div");
+    filePath.className = "edit-proposal-path";
+    filePath.textContent = proposal.relativePath || "Unknown file";
+
+    const description = document.createElement("p");
+    description.textContent =
+        proposal.description || "Review the proposed changes before applying.";
+
+ const originalTitle = document.createElement("h4");
+originalTitle.textContent = "Original Code";
+
+const originalPreview = document.createElement("pre");
+originalPreview.className = "edit-proposal-code";
+
+const originalCode = document.createElement("code");
+originalCode.textContent = proposal.originalContent || "(New file)";
+
+originalPreview.appendChild(originalCode);
+
+const proposedTitle = document.createElement("h4");
+proposedTitle.textContent = "Proposed Code";
+
+const proposedPreview = document.createElement("pre");
+proposedPreview.className = "edit-proposal-code";
+
+const proposedCode = document.createElement("code");
+proposedCode.textContent = proposal.proposedContent || "";
+
+proposedPreview.appendChild(proposedCode);
+
+    const actions = document.createElement("div");
+    actions.className = "edit-proposal-actions";
+
+    const acceptBtn = document.createElement("button");
+    acceptBtn.className = "edit-accept";
+    acceptBtn.textContent = "Accept & Apply";
+
+    const rejectBtn = document.createElement("button");
+    rejectBtn.className = "edit-reject";
+    rejectBtn.textContent = "Reject";
+
+    const status = document.createElement("div");
+    status.className = "edit-proposal-status";
+
+    acceptBtn.onclick = () => {
+        acceptBtn.disabled = true;
+        rejectBtn.disabled = true;
+        status.textContent = "Applying changes...";
+
+        vscode.postMessage({
+            type: "approveEdit",
+            proposalId: proposal.id
+        });
+    };
+
+    rejectBtn.onclick = () => {
+        acceptBtn.disabled = true;
+        rejectBtn.disabled = true;
+        status.textContent = "Rejecting proposal...";
+
+        vscode.postMessage({
+            type: "rejectEdit",
+            proposalId: proposal.id
+        });
+    };
+
+    actions.appendChild(acceptBtn);
+    actions.appendChild(rejectBtn);
+
+   card.appendChild(header);
+card.appendChild(filePath);
+card.appendChild(description);
+
+card.appendChild(originalTitle);
+card.appendChild(originalPreview);
+
+card.appendChild(proposedTitle);
+card.appendChild(proposedPreview);
+
+card.appendChild(actions);
+card.appendChild(status);
+
+    container.appendChild(card);
+    container.scrollTop = container.scrollHeight;
 }
+
+
+
+
+
+  function formatText(text) {
+    if (!text) return '';
+
+    if (typeof marked === 'undefined' || !marked.parse) {
+        console.error('[ZIA] Marked library failed to load');
+        return text;
+    }
+
+    try {
+        return marked.parse(text, {
+            gfm: true,
+            breaks: true
+        });
+    } catch (error) {
+        console.error('[ZIA] Markdown rendering error:', error);
+        return text;
+    }
+}
+    
 function renderMentionPopup() {
     mentionPopup.innerHTML = "";
     if (filteredFiles.length === 0) {
@@ -1321,65 +1647,113 @@ function showCopyToast(){
     },1500);
 
 }
-     window.addEventListener('message', (event) => {
-
+    window.addEventListener('message', (event) => {
     const message = event.data;
-if (message.type === "workspaceFiles") {
 
-    workspaceFiles = message.files;
+    // Receive and render a new edit proposal
+    if (message.type === "editProposal") {
+        editProposals.push(message.proposal);
+        renderEditProposal(message.proposal);
+        return;
+    }
 
-    console.log(
-        "[Webview] Workspace Files Received:",
-        workspaceFiles.length
-    );
+    // Handle successful edit approval
+    if (message.type === "editApproved") {
+        const card = document.querySelector(
+            '[data-proposal-id="' + message.proposalId + '"]'
+        );
 
-    console.log(workspaceFiles);
+        if (card) {
+            const status = card.querySelector(".edit-proposal-status");
 
-    return;
-}
-    if (message.type === 'state') {
+            if (status) {
+                status.textContent = "Changes successfully applied.";
+            }
 
-        const old = document.getElementById('streaming-response');
+            card.querySelector(".edit-accept")?.remove();
+            card.querySelector(".edit-reject")?.remove();
+        }
+
+        return;
+    }
+
+    // Handle edit rejection
+    if (message.type === "editRejected") {
+        const card = document.querySelector(
+            '[data-proposal-id="' + message.proposalId + '"]'
+        );
+
+        if (card) {
+            const status = card.querySelector(".edit-proposal-status");
+
+            if (status) {
+                status.textContent = "Proposal rejected. No changes applied.";
+            }
+
+            card.querySelector(".edit-accept")?.remove();
+            card.querySelector(".edit-reject")?.remove();
+        }
+
+        return;
+    }
+
+    // Receive workspace files for @mention popup
+    if (message.type === "workspaceFiles") {
+        workspaceFiles = message.files || [];
+
+        console.log(
+            "[Webview] Workspace Files Received:",
+            workspaceFiles.length
+        );
+
+        return;
+    }
+
+    // Receive chat state from extension
+    if (message.type === "state") {
+        const old = document.getElementById("streaming-response");
 
         if (old) {
             old.remove();
         }
 
+        streamingContent = "";
         render(message.state);
         return;
     }
-if (message.type === "searchResults") {
 
-    renderHistory({
+    // Receive chat search results
+    if (message.type === "searchResults") {
+        renderHistory({
+            chats: message.chats,
+            currentChatId: currentState.currentChatId
+        });
 
-        chats: message.chats,
+        return;
+    }
 
-        currentChatId: currentState.currentChatId
-
-    });
-
-    return;
-}
-    if (message.type === 'token') {
-
+    // Handle streaming AI tokens
+    if (message.type === "token") {
         streamingContent += message.value;
 
-        let streamingDiv = document.getElementById('streaming-response');
+        let streamingDiv = document.getElementById(
+            "streaming-response"
+        );
 
-if (!streamingDiv) {
-    streamingDiv = document.createElement('div');
-    streamingDiv.id = 'streaming-response';
-    streamingDiv.className = 'message assistant';
-    container.appendChild(streamingDiv);
-}
-streamingDiv.innerHTML = \`
-    <div class="role-label">assistant</div>
-    <div class="content">
-        \${formatText(streamingContent)}
-    </div>
-\`;
+        if (!streamingDiv) {
+            streamingDiv = document.createElement("div");
+            streamingDiv.id = "streaming-response";
+            streamingDiv.className = "message assistant";
+            container.appendChild(streamingDiv);
+        }
 
-container.scrollTop = container.scrollHeight;
+        streamingDiv.innerHTML =
+            '<div class="role-label">assistant</div>' +
+            '<div class="content">' +
+            formatText(streamingContent) +
+            '</div>';
+
+        container.scrollTop = container.scrollHeight;
     }
 });
 

@@ -1,3 +1,4 @@
+
 {
   "name": "zia-ai",
   "displayName": "Zia AI",
@@ -26,11 +27,46 @@
   "engines": {
     "vscode": "^1.95.0"
   },
+  "main": "./extension.js",
   "activationEvents": [
+    "onCommand:zia-ai.focusChat",
     "onView:zia-ai.chatView"
   ],
-  "main": "./extension.js",
   "contributes": {
+    "commands": [
+      {
+        "command": "zia-ai.focusChat",
+        "title": "Focus Zia AI Chat",
+        "category": "Zia AI"
+      }
+    ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "zia-ai-sidebar",
+          "title": "Zia AI",
+          "icon": "media/zia-icon.png"
+        }
+      ]
+    },
+    "views": {
+      "zia-ai-sidebar": [
+        {
+          "type": "webview",
+          "id": "zia-ai.chatView",
+          "name": "Zia AI Chat"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "zia-ai.focusChat",
+          "when": "view == zia-ai.chatView",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Zia AI",
       "properties": {
@@ -64,40 +100,6 @@
           "description": "Maximum chat history messages."
         }
       }
-    },
-    "viewsContainers": {
-      "secondarySidebar": [
-        {
-          "id": "zia-ai-sidebar",
-          "title": "Zia AI",
-          "icon": "media/zia-icon.png"
-        }
-      ]
-    },
-    "views": {
-      "zia-ai-sidebar": [
-        {
-          "type": "webview",
-          "id": "zia-ai.chatView",
-          "name": "Zia AI Chat"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "zia-ai.focusChat",
-        "title": "Focus Zia AI Chat",
-        "category": "Zia AI"
-      }
-    ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "zia-ai.focusChat",
-          "when": "view == zia-ai.chatView",
-          "group": "navigation"
-        }
-      ]
     }
   },
   "scripts": {
